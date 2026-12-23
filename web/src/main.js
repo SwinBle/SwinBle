@@ -7,7 +7,6 @@ const root = document.documentElement;
 const canvas = $('#world');
 const TITLE = document.title;
 const NAME = $('h1').textContent;
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const PORTS = [
   { port: 3000, process: 'node', risk: 'Safe' },
@@ -24,11 +23,11 @@ const SWAPS = [
 ];
 
 const SHIPMENT = [
-  { place: 'Plan', next: 'Book the ship' },
-  { place: 'Booking', next: 'Send the documents' },
-  { place: 'Papers', next: 'Clear customs' },
-  { place: 'Customs', next: 'Deliver the goods' },
-  { place: 'Stock', next: 'Start again' },
+  { place: 'Plan', next: 'Book the ship', news: 'The shipment is planned.' },
+  { place: 'Booking', next: 'Send the papers', news: 'The ship is booked.' },
+  { place: 'Papers', next: 'Clear customs', news: 'The papers are sent.' },
+  { place: 'Customs', next: 'Deliver the goods', news: 'The goods have cleared customs.' },
+  { place: 'Stock', next: 'Start again', news: 'The goods are in stock.' },
 ];
 
 // The 3D world loads after the page. Until then, tell() keeps the latest message of each kind for it.
@@ -44,7 +43,10 @@ const currentPlace = () => (sections.has(location.hash.slice(1)) ? location.hash
 
 function openPlace({ focus }) {
   const place = currentPlace();
-  if (place !== 'play') endRound();
+  if (place !== 'play' && round) {
+    endRound();
+    showScore({ time: ROUND_SECONDS, caught: 0 });
+  }
   for (const [id, panel] of sections) panel.toggleAttribute('data-open', id === place);
   for (const link of document.querySelectorAll('nav a')) {
     if (link.hash === `#${place}`) link.setAttribute('aria-current', 'page');
@@ -129,7 +131,7 @@ function setUpShip() {
   $('.track', demo).innerHTML = SHIPMENT.map(({ place }) => `<li>${place}</li>`).join('');
   next.addEventListener('click', () => {
     at = (at + 1) % SHIPMENT.length;
-    $('[role=status]', demo).textContent = `The shipment is at ${SHIPMENT[at].place}.`;
+    $('[role=status]', demo).textContent = SHIPMENT[at].news;
     show();
     play('give');
   });
@@ -161,6 +163,12 @@ const best = {
   set: (score) => { try { localStorage.setItem('star-catch-best', score); } catch { /* Storage is blocked in some private windows. */ } },
 };
 let round = null;
+
+function showScore({ time, caught }) {
+  $('#score-time').textContent = Math.ceil(time);
+  $('#score-caught').textContent = caught;
+  $('#meter').style.width = `${(100 * time) / ROUND_SECONDS}%`;
+}
 
 function endRound() {
   if (!round) return;
@@ -197,13 +205,11 @@ function setUpGame() {
       if (direction) moveTo(round, round.x + direction * 18 * seconds);
       const events = step(round, seconds);
       for (const event of events) {
-        play(event);
-        if (event === 'caught') world?.snapClaws();
+        play(event.kind);
+        if (event.kind !== 'over') world.land(event);
       }
-      $('#score-time').textContent = Math.ceil(round.time);
-      $('#score-caught').textContent = round.caught;
-      $('#meter').style.width = `${(100 * round.time) / ROUND_SECONDS}%`;
-      if (events.includes('over')) finish();
+      showScore(round);
+      if (events.some(({ kind }) => kind === 'over')) finish();
       else run(time);
     });
   }
@@ -230,6 +236,14 @@ function setUpGame() {
 }
 
 function setUpSwitches() {
+  const motion = $('#motion');
+  let still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const showMotion = () => {
+    motion.textContent = still ? 'Resume motion' : 'Pause motion';
+    tell('setStill', still);
+  };
+  motion.addEventListener('click', () => { still = !still; showMotion(); play('open'); });
+  showMotion();
   const time = $('#time');
   time.addEventListener('click', () => {
     const next = root.dataset.time === 'day' ? 'night' : 'day';
@@ -240,7 +254,7 @@ function setUpSwitches() {
     play('open');
   });
   $('#sound').addEventListener('click', (event) => {
-    event.currentTarget.textContent = toggleSound() ? 'Turn sound off' : 'Turn sound on';
+    event.currentTarget.textContent = toggleSound() ? 'Turn sound\u00a0off' : 'Turn sound\u00a0on';
     play('open');
   });
 }
@@ -256,9 +270,10 @@ openPlace({ focus: false });
 addEventListener('hashchange', () => openPlace({ focus: true }));
 
 try {
-  await document.fonts.load('44px "Jersey 10"').catch(() => {});
+  const patience = new Promise((done) => setTimeout(done, 2000));
+  await Promise.race([document.fonts.load('44px "Jersey 10"').catch(() => {}), patience]);
   const { createWorld } = await import('./world.js');
-  world = createWorld(canvas, { swaps: SWAPS, reducedMotion, onPick: (place) => { location.hash = place; } });
+  world = createWorld(canvas, { swaps: SWAPS, onPick: (place) => { location.hash = place; } });
   for (const [message, value] of told) world[message](value);
   setUpGame();
 } catch (error) {

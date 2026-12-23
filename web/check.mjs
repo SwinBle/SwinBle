@@ -64,7 +64,7 @@ const scenarios = {
   async work() {
     const page = await open('#work');
     for (let i = 0; i < 4; i++) await page.click('#ship-next');
-    check('shipment arrives', (await text(page, '#ship [role=status]')) === 'The shipment is at Stock.');
+    check('shipment arrives', (await text(page, '#ship [role=status]')) === 'The goods are in stock.');
     await wait(2500);
     await shoot(page, 'd-work');
     await page.focus('#work .slot input');
@@ -101,9 +101,59 @@ const scenarios = {
       await page.keyboard.up(key);
       if (i === 20) await shoot(page, 'd-play');
     }
+    await page.waitForFunction(() => document.querySelector('#game .status').textContent, { timeout: 25000 }).catch(() => {});
     const result = await text(page, '#game .status');
     check('a round ends with a score', /caught \d+ of \d+/i.test(result), result);
     check('focus moves to Play again', (await focused(page)) === 'play-start');
+  },
+  async letGoAfterRound() {
+    const page = await open('#play', { prepare: (p) => p.evaluateOnNewDocument(() => {
+      const real = requestAnimationFrame.bind(window);
+      let ahead = 0;
+      window.requestAnimationFrame = (run) => real((time) => run(time + (ahead += window.rush ? 40 : 0)));
+    }) });
+    await page.click('#play-start');
+    await page.mouse.move(700, 500);
+    await page.mouse.down();
+    await page.evaluate(() => { window.rush = true; });
+    await page.waitForFunction(() => document.querySelector('#play-start').hidden === false, { timeout: 30000 });
+    await page.mouse.up();
+    await wait(300);
+    check('letting go after a round stays on the game', (await page.evaluate(() => location.hash)) === '#play');
+    await page.click('#play-start');
+    await wait(2500);
+    await page.evaluate(() => { location.hash = 'me'; });
+    await wait(200);
+    check('leaving a round resets the score', (await text(page, '#score-time')) === '30');
+  },
+  async motionButton() {
+    const page = await open('');
+    await page.click('#motion');
+    await wait(800);
+    const before = await page.screenshot({ encoding: 'base64' });
+    await wait(800);
+    check('Pause motion stops the island', before === (await page.screenshot({ encoding: 'base64' })));
+    await page.click('#motion');
+    await wait(500);
+    check('Resume motion starts it again', before !== (await page.screenshot({ encoding: 'base64' })));
+  },
+  async contextLoss() {
+    const page = await open('', { prepare: (p) => p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]) });
+    const shoot_ = async () => (await (await page.$('#world')).screenshot({ encoding: 'base64' })).length;
+    const before = await shoot_();
+    await page.evaluate(async () => {
+      const lost = document.querySelector('#world').getContext('webgl2').getExtension('WEBGL_lose_context');
+      lost.loseContext();
+      await new Promise((done) => setTimeout(done, 300));
+      lost.restoreContext();
+    });
+    await wait(1200);
+    check('the island comes back after a lost context', (await shoot_()) > before * 0.8);
+  },
+  async print() {
+    const page = await open('');
+    await page.emulateMediaType('print');
+    check('print shows every section', (await page.$$eval('.panel', (all) => all.filter((node) => node.offsetHeight).length)) === 6);
   },
   async phone() {
     const page = await open('', { viewport: PHONE });
@@ -115,23 +165,6 @@ const scenarios = {
     check('phone keeps the island in view while playing', box.y >= -1 && box.height > 250);
     check('phone has no sideways scroll', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await shoot(page, 'm-play');
-  },
-  async sizes() {
-    for (const [width, height] of [[1280, 720], [768, 1024], [390, 844], [360, 640], [720, 450]]) {
-      const page = await open('', { viewport: { width, height, isMobile: width < 700, hasTouch: width < 700 } });
-      for (const place of ['me', 'work', 'killerport', 'kidneyloop', 'shelf', 'play']) {
-        await page.evaluate((id) => { location.hash = id; }, place);
-        await wait(1100);
-        const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-        const button = await page.$('.panel[data-open] .button:not([hidden])');
-        const box = await button.boundingBox();
-        const bar = await (await page.$('nav')).boundingBox();
-        if (width > 1000) check(`${width}x${height} ${place} shows its button`, box.y + box.height <= bar.y - 20);
-        check(`${width}x${height} ${place} fits the width`, extra <= 0, extra || '');
-        await shoot(page, `${width}-${place}`);
-      }
-      await page.close();
-    }
   },
   async phoneLink() {
     const page = await open('#kidneyloop', { viewport: PHONE });
@@ -160,13 +193,36 @@ const scenarios = {
   },
 };
 
-const deadline = setTimeout(() => {
+for (const [width, height] of [[1280, 720], [768, 1024], [390, 844], [360, 640], [320, 640], [720, 450], [1280, 540], [1024, 1366]]) {
+  scenarios[`${width}x${height}`] = async () => {
+    const page = await open('', { viewport: { width, height, isMobile: width < 700, hasTouch: width < 700 } });
+    if (width > height && width > 1000) check(`${width}x${height} island fills the window`, await page.$eval('#world', (node) => node.clientHeight === innerHeight));
+    for (const place of ['me', 'work', 'killerport', 'kidneyloop', 'shelf', 'play']) {
+      await page.evaluate((id) => { location.hash = id; }, place);
+      await wait(shots ? 1100 : 300);
+      const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      const box = await (await page.$('.panel[data-open] .button:not([hidden])')).boundingBox();
+      const bar = await (await page.$('nav')).boundingBox();
+      if (width > 1000 && height > 700) check(`${width}x${height} ${place} shows its button`, box.y + box.height <= bar.y - 20);
+      check(`${width}x${height} ${place} fits the width`, extra <= 0, extra || '');
+      await shoot(page, `${width}-${place}`);
+    }
+    await page.close();
+  };
+}
+
+const deadline = setTimeout(async () => {
   console.log('FAIL the check did not finish in 70 seconds');
+  await Promise.race([Promise.all([browser.close(), noWebgl.close()]), wait(3000)]);
   process.exit(1);
 }, 70000);
-await Promise.all(Object.entries(scenarios).map(async ([name, run]) => {
-  try { await run(); } catch (error) { check(name, false, error.message); }
-  console.log('done', name);
+// The round is the longest scenario, so it starts first. Six pages at a time keep the frame rate honest.
+const queue = Object.entries(scenarios).sort(([a], [b]) => (b === 'game') - (a === 'game'));
+await Promise.all(Array.from({ length: 6 }, async () => {
+  while (queue.length) {
+    const [name, run] = queue.shift();
+    try { await run(); } catch (error) { check(name, false, error.message); }
+  }
 }));
 await browser.close();
 await noWebgl.close();

@@ -30,13 +30,13 @@ export function step(round, seconds) {
     if (star.y > GROUND) return true;
     const caught = Math.abs(star.x - round.x) <= CATCH_WIDTH;
     round[caught ? 'caught' : 'missed'] += 1;
-    events.push(caught ? 'caught' : 'missed');
+    events.push({ kind: caught ? 'caught' : 'missed', x: star.x });
     return false;
   });
   if (round.time === 0) {
     round.status = 'over';
     round.stars = [];
-    events.push('over');
+    events.push({ kind: 'over' });
   }
   return events;
 }

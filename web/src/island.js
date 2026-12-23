@@ -19,6 +19,38 @@ function group(parent, x, y, z) {
   return g;
 }
 
+const speck = new THREE.BoxGeometry(1, 1, 1);
+
+// A small see-through cube, for steam, sparks, leaves and fireflies.
+export function cubelet(parent, color) {
+  const mesh = new THREE.Mesh(speck, new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false }));
+  parent.add(mesh);
+  return mesh;
+}
+
+// A halo in flat steps, the way an 8-bit screen would draw a glow.
+export function halo(parent, color, size) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 24;
+  const ink = canvas.getContext('2d');
+  ink.fillStyle = '#ffffff';
+  for (let x = 0; x < 24; x++) {
+    for (let y = 0; y < 24; y++) {
+      const ring = Math.ceil((1 - Math.hypot(x - 11.5, y - 11.5) / 12) * 4);
+      if (ring <= 0) continue;
+      ink.globalAlpha = ring * 0.04;
+      ink.fillRect(x, y, 1, 1);
+    }
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.magFilter = THREE.NearestFilter;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, color, depthWrite: false }));
+  sprite.scale.setScalar(size);
+  sprite.raycast = () => {};
+  parent.add(sprite);
+  return sprite;
+}
+
 export function buildGround(parent) {
   const ground = new Voxels();
   const flowers = new Voxels();
@@ -41,12 +73,16 @@ export function buildGround(parent) {
 // The tree and the four crates under it, one per project on the shelf.
 export function buildTree(parent) {
   const root = group(parent, 0, 0, 0);
-  const tree = new Voxels().fill([-9, -8], [1, 6], [-5, -4], shade(['#7b4b2d', '#6b4027']));
+  root.add(new Voxels().fill([-9, -8], [1, 7], [-5, -4], shade(['#7b4b2d', '#6b4027'])).mesh());
+  const crown = group(root, -8.5, 6, -4.5);
+  const leaves = new Voxels();
   for (let x = -13; x <= -4; x++)
     for (let y = 6; y <= 13; y++)
       for (let z = -9; z <= 0; z++)
-        if (Math.hypot(x + 8.5, (y - 9.5) * 1.15, z + 4.5) + (random() - 0.5) * 0.9 < 4.4) tree.set(x, y, z, LEAF());
-  root.add(tree.mesh());
+        if (Math.hypot(x + 8.5, (y - 9.5) * 1.15, z + 4.5) + (random() - 0.5) * 0.9 < 4.4) leaves.set(x, y, z, LEAF());
+  const foliage = leaves.mesh();
+  foliage.position.set(8.5, -6, 4.5);
+  crown.add(foliage);
 
   const crates = ['#7cc4ff', '#ff8fb1', '#ffcf5c', '#ff9a5c'].map((colour, i) => {
     const crate = group(root, -10.2 + i * 2, 0.75, 0.6 + (i % 2) * 1.3);
@@ -57,11 +93,11 @@ export function buildTree(parent) {
       .mesh(HALF));
     return crate;
   });
-  return { root, crates };
+  return { root, crates, crown };
 }
 
 export function buildDeveloper(parent) {
-  const root = group(parent, -1.6, 0.5, -0.6);
+  const root = group(parent, -1.2, 0.5, -2.2);
   root.rotation.y = 1.12;
   const chair = new Voxels()
     .fill([-4, 4], [4, 4], [-4, 4], '#3d4663').fill([-4, 4], [5, 14], [-5, -5], '#4a5578')
@@ -110,10 +146,14 @@ export function buildDeveloper(parent) {
 
   const lamp = new THREE.PointLight(0xffb45c, 0, 17, 1.7);
   lamp.position.set(3.6, 7, 3.5);
+  const bulb = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.2, 1.4), new THREE.MeshBasicMaterial({ color: 0xfff2c4 }));
+  bulb.position.set(4, 7.68, 3.5);
+  root.add(bulb);
   const screen = new THREE.PointLight(0x6fd8ff, 0, 10, 1.5);
   screen.position.set(-0.5, 8.4, 4.6);
   root.add(lamp, screen);
-  return { root, head, eyes, arms, lamp, screen };
+  const steam = Array.from({ length: 5 }, () => cubelet(root, '#ffffff'));
+  return { root, head, eyes, arms, lamp, bulb, screen, steam };
 }
 
 export function buildCrab(parent) {
@@ -166,7 +206,7 @@ export function buildShip(parent) {
   const ship = new Voxels()
     .fill([-9, 9], [2, 3], [-3, 3], shade(['#c8432b', '#b93a24'])).fill([-8, 8], [1, 1], [-2, 2], '#8f2d1d').fill([-6, 6], [0, 0], [-1, 1], '#7a2618')
     .fill([-10, -10], [3, 4], [-2, 2], '#c8432b').fill([-9, 9], [4, 4], [-3, 3], '#e6eaff')
-    .fill([6, 8], [5, 9], [-2, 2], '#ffffff').fill([5, 5], [8, 8], [-2, 2], '#7cc4ff').fill([7, 7], [10, 12], [0, 0], '#ffcf5c');
+    .fill([6, 8], [5, 9], [-2, 2], '#ffffff').fill([5, 5], [8, 8], [-2, 2], '#7cc4ff').fill([7, 7], [10, 12], [0, 0], '#ffcf5c').fill([7, 7], [12, 12], [0, 0], '#171a45');
   const colours = ['#ff9a5c', '#4ade9a', '#7cc4ff', '#ff8fb1', '#ffcf5c', '#8f9cf0'];
   [-8, -4, 0].forEach((x, i) => {
     ship.fill([x, x + 3], [5, 6], [-2, 2], colours[i]);
@@ -196,7 +236,7 @@ function nameTag(text) {
 
 // Three patients. An edge lights up when that kidney has been given.
 export function buildSwap(parent, swaps) {
-  const root = group(parent, 8.6, 14.6, -2);
+  const root = group(parent, 8.6, 15.4, -2);
   const material = { waiting: new THREE.MeshLambertMaterial({ emissive: 0x7a3410 }), served: new THREE.MeshLambertMaterial({ emissive: 0x1f7a48 }) };
   const patients = new Map(swaps.map(({ patient }, i) => {
     const angle = Math.PI / 2 - (i * Math.PI * 2) / 3;
@@ -215,7 +255,7 @@ export function buildSwap(parent, swaps) {
   }));
   const dot = new THREE.BoxGeometry(0.3, 0.3, 0.3);
   const edges = swaps.map(({ from, patient }) => {
-    const dots = Array.from({ length: 6 }, () => new THREE.Mesh(dot, new THREE.MeshBasicMaterial({ color: 0xffffff })));
+    const dots = Array.from({ length: 4 }, () => new THREE.Mesh(dot, new THREE.MeshBasicMaterial({ color: 0xffffff })));
     root.add(...dots);
     return { a: patients.get(from).node.position, b: patients.get(patient).node.position, dots };
   });
@@ -225,6 +265,7 @@ export function buildSwap(parent, swaps) {
     nameTags(visible) {
       for (const { tag } of patients.values()) tag.visible = visible;
     },
+    nodes: swaps.map(({ patient }) => patients.get(patient).node),
     show(done) {
       swaps.forEach(({ patient }, i) => {
         const { waiting, served } = patients.get(patient);
@@ -234,13 +275,6 @@ export function buildSwap(parent, swaps) {
       });
     },
   };
-}
-
-// The dust a star leaves when it hits the ground.
-export function buildPuff(parent) {
-  const root = group(parent, 0, 0.9, 7.1);
-  for (const x of [-1, 0, 1]) root.add(new Voxels().set(x, 0, 0, '#ffffff').mesh(0.5, new THREE.MeshBasicMaterial()));
-  return root;
 }
 
 export function buildStar(material) {

@@ -9,8 +9,8 @@
     "test": "node --test"
   },
   "devDependencies": {
+    "@fontsource/atkinson-hyperlegible-next": "^5.3.1",
     "@fontsource/jersey-10": "^5.3.1",
-    "@fontsource/vt323": "^5.3.1",
     "esbuild": "^0.28.2",
     "puppeteer-core": "^26.3.0",
     "three": "^0.170.0"

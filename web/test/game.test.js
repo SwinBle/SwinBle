@@ -36,7 +36,7 @@ test('the crab cannot leave the island', () => {
 test('a round ends once, on time, and then stays still', () => {
   const round = newRound(() => 0.5);
   const events = play(round, ROUND_SECONDS + 5);
-  assert.equal(events.filter((e) => e === 'over').length, 1);
+  assert.equal(events.filter(({ kind }) => kind === 'over').length, 1);
   assert.equal(round.status, 'over');
   assert.deepEqual(step(round, 1), []);
 });
