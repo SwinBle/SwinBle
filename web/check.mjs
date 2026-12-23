@@ -78,7 +78,7 @@ const scenarios = {
     await press('#ship-next');
     check('top edge of a demo button works', (await text(page, '#ship-next')) !== 'Book the ship');
     await press('#work .slot:nth-of-type(2)');
-    check('top edge of a slot works', await page.$eval('#work .shelf li:nth-child(2)', (item) => !item.hidden));
+    check('top edge of a slot works', await page.$eval('#work .shelf > li:nth-child(2)', (item) => !item.hidden));
     await press('#time');
     check('top edge of a switch works', (await text(page, '#time')) === 'Switch to night');
     await page.click('nav a[href="#killerport"]');
@@ -94,7 +94,7 @@ const scenarios = {
     await shoot(page, 'd-work');
     await page.focus('#work .slot input');
     await page.keyboard.press('ArrowRight');
-    check('arrow key opens the next job', await page.$eval('#work .shelf li:nth-child(2)', (item) => !item.hidden));
+    check('arrow key opens the next job', await page.$eval('#work .shelf > li:nth-child(2)', (item) => !item.hidden));
   },
   async brokenLoads(open) {
     const block = (pattern) => async (page) => {

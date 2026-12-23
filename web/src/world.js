@@ -9,11 +9,11 @@ const FOV = 26;
 // moon moves the moon and the sun aside when they would sit behind something. narrowMoon does it on phones and tablets.
 const MOON = [4, 25];
 const VIEWS = {
-  me: { target: [0.4, 5.6, 0], yaw: 0.2, rise: 16, distance: 64 },
+  me: { target: [0.4, 5.6, 0], yaw: 0.2, rise: 16, distance: 64, narrowMoon: [4, 28] },
   work: { target: [19, 3.4, 3], yaw: 0.12, rise: 9, distance: 52 },
   killerport: { target: [2.5, 3, 4], yaw: 0.1, rise: 9, distance: 36, moon: [35, 19] },
   kidneyloop: { target: [8.6, 15.2, -2], yaw: 0.05, rise: 2, distance: 33, moon: [33, 21] },
-  shelf: { target: [-7.2, 3.2, 1], yaw: -0.3, rise: 11, distance: 31, moon: [-31, -4], narrowMoon: [36, -14] },
+  shelf: { target: [-7.2, 3.2, 1], yaw: -0.3, rise: 11, distance: 31, moon: [-31, 0] },
   play: { target: [0, 7.5, 3], yaw: 0, rise: 7, distance: 60, moon: [33, 25], narrowMoon: [-3, 25] },
 };
 
@@ -327,7 +327,8 @@ export function createWorld(canvas, { swaps, onPick }) {
 
   // Lowers the resolution while the display cannot keep up. A step that does not help is undone,
   // because then the display itself is slow, for example a 30 Hz screen or a power saver.
-  const watch = { frames: 0, seconds: 0, slow: 0, before: 0, settled: false };
+  // After a long fast stretch it tries one step up. A step up that turns out slow doubles the wait.
+  const watch = { frames: 0, seconds: 0, slow: 0, fast: 0, patience: 10, before: 0, raised: false, settled: false };
   function keepSmooth(seconds) {
     watch.frames += 1;
     watch.seconds += seconds;
@@ -338,6 +339,14 @@ export function createWorld(canvas, { swaps, onPick }) {
     // Once the display is fast again, a later slowdown deserves a new try.
     if (rate > 50) watch.settled = false;
     if (watch.settled) return;
+    if (watch.raised && rate < 50) {
+      watch.raised = false;
+      watch.patience *= 2;
+      quality *= 0.8;
+      resize();
+      return;
+    }
+    watch.raised = false;
     if (watch.before && rate < watch.before * 1.1) {
       quality /= 0.8;
       watch.settled = true;
@@ -345,6 +354,14 @@ export function createWorld(canvas, { swaps, onPick }) {
       return;
     }
     watch.before = 0;
+    watch.fast = rate > 50 ? watch.fast + 1 : 0;
+    if (quality < 1 && watch.fast >= watch.patience) {
+      watch.fast = 0;
+      watch.raised = true;
+      quality = Math.min(1, quality / 0.8);
+      resize();
+      return;
+    }
     watch.slow = rate < 40 ? watch.slow + 1 : 0;
     if (watch.slow < 2 || quality < 0.5) return;
     watch.before = rate;
