@@ -1,0 +1,175 @@
+// Drives the built site in Chrome: every component, keyboard, touch, reduced motion, no WebGL, no JavaScript.
+import puppeteer from 'puppeteer-core';
+import { serve } from './serve.mjs';
+
+const shots = process.argv[2];
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+const DESKTOP = { width: 1440, height: 900 };
+const PHONE = { width: 390, height: 844, isMobile: true, hasTouch: true };
+
+const site = await serve();
+const browser = await puppeteer.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal'] });
+const noWebgl = await puppeteer.launch({ channel: 'chrome', headless: true, args: ['--disable-gpu', '--disable-3d-apis'] });
+
+let failures = 0;
+function check(name, passed, detail = '') {
+  if (!passed) failures += 1;
+  console.log(passed ? 'PASS' : 'FAIL', name, detail);
+}
+
+async function open(hash, { viewport = DESKTOP, from = browser, prepare } = {}) {
+  const page = await (await from.createBrowserContext()).newPage();
+  page.setDefaultTimeout(20000);
+  page.on('pageerror', (error) => check('no page error', false, error.message));
+  await page.setViewport(viewport);
+  await prepare?.(page);
+  await page.goto(site.url + hash, { waitUntil: 'load' });
+  await wait(3500);
+  return page;
+}
+
+const text = (page, selector) => page.$eval(selector, (node) => node.textContent);
+const focused = (page) => page.evaluate(() => document.activeElement.id);
+const shoot = (page, name) => (shots ? page.screenshot({ path: `${shots}/${name}.png` }) : null);
+
+const scenarios = {
+  async home() {
+    const page = await open('');
+    await wait(2500);
+    await shoot(page, 'd-me');
+    const links = await page.$$eval('nav a', (all) => all.map((link) => link.hash));
+    for (const hash of links) {
+      await page.click(`nav a[href="${hash}"]`);
+      const opened = await page.waitForSelector(`${hash}[data-open]`, { timeout: 3000 }).catch(() => null);
+      check(`bar opens ${hash}`, opened);
+    }
+  },
+  async ports() {
+    const page = await open('#killerport');
+    for (let i = 0; i < 4; i++) await page.click('.ports button');
+    check('ports empty', (await text(page, '#ports .status')) === 'Every port is free.');
+    check('focus moves to the reset button', (await focused(page)) === 'ports-reset');
+    await page.keyboard.press('Enter');
+    check('ports come back', (await page.$$('.ports li')).length === 4);
+    await wait(2000);
+    await shoot(page, 'd-killerport');
+  },
+  async swap() {
+    const page = await open('#kidneyloop');
+    for (let i = 0; i < 3; i++) await page.click('#swap-next');
+    check('loop closes', (await text(page, '#swap .status')).startsWith('The loop is closed'));
+    await wait(2000);
+    await shoot(page, 'd-kidneyloop');
+  },
+  async work() {
+    const page = await open('#work');
+    for (let i = 0; i < 4; i++) await page.click('#ship-next');
+    check('shipment arrives', (await text(page, '#ship [role=status]')) === 'The shipment is at Stock.');
+    await wait(2500);
+    await shoot(page, 'd-work');
+    await page.focus('#work .slot input');
+    await page.keyboard.press('ArrowRight');
+    check('arrow key opens the next job', await page.$eval('#work .shelf li:nth-child(2)', (item) => !item.hidden));
+  },
+  async brokenLoads() {
+    const block = (pattern) => async (page) => {
+      await page.setRequestInterception(true);
+      page.on('request', (request) => (pattern.test(request.url()) ? request.abort() : request.continue()));
+    };
+    const noScript = await open('', { prepare: block(/main\.js/) });
+    check('a failed script still shows every section', (await noScript.$$eval('.panel', (all) => all.filter((node) => node.offsetHeight).length)) === 6);
+    const noFonts = await open('#play', { prepare: block(/woff2/) });
+    check('failed fonts keep the game', await noFonts.$eval('#game', (game) => !game.hidden));
+  },
+  async shelf() {
+    const page = await open('#shelf');
+    await page.focus('#shelf .slot input');
+    await page.keyboard.press('ArrowRight');
+    const open_ = await page.$$eval('#shelf .shelf li:not([hidden]) h3', (all) => all.map((node) => node.textContent));
+    check('arrow key opens the next crate', open_.join() === 'Pet shop');
+    await wait(1500);
+    await shoot(page, 'd-shelf');
+  },
+  async game() {
+    const page = await open('#play');
+    await page.focus('#play-start');
+    await page.keyboard.press('Enter');
+    for (let i = 0; i < 34; i++) {
+      const key = i % 2 ? 'ArrowLeft' : 'ArrowRight';
+      await page.keyboard.down(key);
+      await wait(900);
+      await page.keyboard.up(key);
+      if (i === 20) await shoot(page, 'd-play');
+    }
+    const result = await text(page, '#game .status');
+    check('a round ends with a score', /caught \d+ of \d+/i.test(result), result);
+    check('focus moves to Play again', (await focused(page)) === 'play-start');
+  },
+  async phone() {
+    const page = await open('', { viewport: PHONE });
+    await page.tap('nav a[href="#play"]');
+    await wait(400);
+    await page.tap('#play-start');
+    await wait(5000);
+    const box = await (await page.$('#world')).boundingBox();
+    check('phone keeps the island in view while playing', box.y >= -1 && box.height > 250);
+    check('phone has no sideways scroll', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await shoot(page, 'm-play');
+  },
+  async sizes() {
+    for (const [width, height] of [[1280, 720], [768, 1024], [390, 844], [360, 640], [720, 450]]) {
+      const page = await open('', { viewport: { width, height, isMobile: width < 700, hasTouch: width < 700 } });
+      for (const place of ['me', 'work', 'killerport', 'kidneyloop', 'shelf', 'play']) {
+        await page.evaluate((id) => { location.hash = id; }, place);
+        await wait(1100);
+        const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        const button = await page.$('.panel[data-open] .button:not([hidden])');
+        const box = await button.boundingBox();
+        const bar = await (await page.$('nav')).boundingBox();
+        if (width > 1000) check(`${width}x${height} ${place} shows its button`, box.y + box.height <= bar.y - 20);
+        check(`${width}x${height} ${place} fits the width`, extra <= 0, extra || '');
+        await shoot(page, `${width}-${place}`);
+      }
+      await page.close();
+    }
+  },
+  async phoneLink() {
+    const page = await open('#kidneyloop', { viewport: PHONE });
+    const top = await page.evaluate(() => scrollY);
+    check('phone deep link starts at the top', top === 0, top);
+    await shoot(page, 'm-kidneyloop');
+  },
+  async reducedMotion() {
+    const page = await open('', { prepare: (p) => p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]) });
+    const before = await page.screenshot({ encoding: 'base64' });
+    await wait(1500);
+    check('reduced motion stays still', before === (await page.screenshot({ encoding: 'base64' })));
+    await page.click('#time');
+    await wait(1000);
+    await shoot(page, 'd-day');
+  },
+  async withoutWebgl() {
+    const page = await open('#play', { from: noWebgl });
+    check('no WebGL shows the picture and hides the game', await page.evaluate(() =>
+      document.documentElement.classList.contains('no-3d') && document.querySelector('#game').hidden));
+    await shoot(page, 'd-nogl');
+  },
+  async withoutJavascript() {
+    const page = await open('', { prepare: (p) => p.setJavaScriptEnabled(false) });
+    check('no JavaScript shows every section', (await page.$$eval('.panel', (all) => all.filter((node) => node.offsetHeight).length)) === 6);
+  },
+};
+
+const deadline = setTimeout(() => {
+  console.log('FAIL the check did not finish in 70 seconds');
+  process.exit(1);
+}, 70000);
+await Promise.all(Object.entries(scenarios).map(async ([name, run]) => {
+  try { await run(); } catch (error) { check(name, false, error.message); }
+  console.log('done', name);
+}));
+await browser.close();
+await noWebgl.close();
+site.close();
+clearTimeout(deadline);
+process.exit(failures ? 1 : 0);

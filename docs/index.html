@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chirayut Kasung, software developer</title>
+<meta name="description" content="Software developer, data engineer, data analyst and workflow designer in Thailand. My work and projects, on a small voxel island you can explore.">
+<meta name="theme-color" content="#0f1036">
+<meta property="og:title" content="Chirayut Kasung, software developer">
+<meta property="og:description" content="A small voxel island with my projects on it. Pick a place, or catch falling stars with the crab.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://swinble.github.io/SwinBle/">
+<meta property="og:image" content="https://swinble.github.io/SwinBle/island.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/jersey-10.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/vt323.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add('js')</script>
+<script type="module" src="main.js" onerror="document.documentElement.classList.remove('js')"></script>
+</head>
+<body>
+<canvas id="world" aria-hidden="true"></canvas>
+
+<header>
+  <h1>Chirayut Kasung</h1>
+  <div class="switches">
+    <button type="button" id="time" class="switch">Switch to day</button>
+    <button type="button" id="sound" class="switch">Turn sound on</button>
+  </div>
+</header>
+
+<main>
+  <section id="me" class="panel" aria-labelledby="me-title">
+    <h2 id="me-title" tabindex="-1">I turn business problems into working software</h2>
+    <p>I work in Thailand as a software developer, data engineer, data analyst and workflow designer. I write TypeScript, Python, Rust and Go.</p>
+    <p>This island is my profile. Pick a place from the bar, or click something on the island. Drag to look around.</p>
+    <p class="actions"><a class="button" href="https://github.com/SwinBle">Open my GitHub</a></p>
+  </section>
+
+  <section id="work" class="panel" aria-labelledby="work-title">
+    <h2 id="work-title" tabindex="-1">Work</h2>
+    <p>Internal systems I built for a Thai building-materials retailer.</p>
+    <ul class="shelf">
+      <li>
+        <h3>Import workflow</h3>
+        <p>I mapped how imported goods move from plan to warehouse, then rebuilt an old C# desktop tool as a web app with roles and approvals.</p>
+        <div class="demo" id="ship" hidden>
+          <ol class="track"></ol>
+          <p class="sr" role="status"></p>
+          <button type="button" class="button" id="ship-next">Book the ship</button>
+        </div>
+        <p>Built with TypeScript, Next.js, Bun and PostgreSQL.</p>
+      </li>
+      <li>
+        <h3>Stock and distribution</h3>
+        <p>I plan which branches should get stock from the distribution centre. I audit the ordering formulas, and backtest the signals that tell buyers when to act.</p>
+        <p>Built with Python, pandas, DuckDB and React.</p>
+      </li>
+      <li>
+        <h3>Data pipelines and reports</h3>
+        <p>I pull data from several databases, clean it, and turn it into dashboards and Excel files that non-technical teams use.</p>
+        <p>Built with Python, ClickHouse, DuckDB and PostgreSQL.</p>
+      </li>
+      <li>
+        <h3>Market prices</h3>
+        <p>I built a platform that collects market prices, matches them to the right products, and stores them for comparison.</p>
+        <p>Built with Go, Rust, Kafka and ClickHouse.</p>
+      </li>
+    </ul>
+    <p>This work belongs to the company, so there is no code to link.</p>
+  </section>
+
+  <section id="killerport" class="panel" aria-labelledby="killerport-title">
+    <div class="head">
+      <h2 id="killerport-title" tabindex="-1">KillerPort</h2>
+      <a class="button" href="https://github.com/SwinBle/Portkiller">View code<span class="sr"> for KillerPort</span></a>
+    </div>
+    <p>A Windows app that shows which process holds a port, stops it, and warns about risky ports. It also manages Podman containers.</p>
+    <div class="demo" id="ports" hidden>
+      <h3>Try it with sample ports</h3>
+      <ul class="ports"></ul>
+      <p class="status" role="status"></p>
+      <button type="button" class="button quiet" id="ports-reset" hidden>Bring the ports back</button>
+    </div>
+    <p class="made-with">Built with Rust, Tauri 2, Leptos and SQLite.</p>
+  </section>
+
+  <section id="kidneyloop" class="panel" aria-labelledby="kidneyloop-title">
+    <div class="head">
+      <h2 id="kidneyloop-title" tabindex="-1">KidneyLoop</h2>
+      <a class="button" href="https://github.com/SwinBle/Neo4jHackathon">View code<span class="sr"> for KidneyLoop</span></a>
+    </div>
+    <p>A hackathon project. When a donor cannot give to their own patient, pairs can swap. KidneyLoop finds those swaps on a graph and explains every match and every miss.</p>
+    <div class="demo" id="swap" hidden>
+      <h3>Walk through one swap</h3>
+      <ol class="steps"></ol>
+      <p class="status" role="status"></p>
+      <button type="button" class="button quiet" id="swap-next">Give the first kidney</button>
+    </div>
+    <p>In its recorded round, 193 of 300 patients get a kidney. All patients and donors are synthetic.</p>
+    <p class="made-with">Built with Python, Cypher, SciPy and WebAssembly.</p>
+  </section>
+
+  <section id="shelf" class="panel" aria-labelledby="shelf-title">
+    <h2 id="shelf-title" tabindex="-1">More projects</h2>
+    <p>Smaller things I built while learning. Pick a crate to open it.</p>
+    <ul class="shelf">
+      <li><h3>Data dashboard</h3><p>Checks a dataset, charts it, and compares regression models. Built in 2024 with Streamlit, scikit-learn, XGBoost and LightGBM.</p><a class="button" href="https://github.com/SwinBle/dataproject">View dashboard code</a></li>
+      <li><h3>Pet shop</h3><p>A storefront with search, a cart, a wishlist and reviews. Built in 2024 with Next.js and Tailwind CSS.</p><a class="button" href="https://github.com/SwinBle/dogcatwebselling">View pet shop code</a></li>
+      <li><h3>Attractions</h3><p>Browses travel attractions from a public REST API. Built with Next.js and MUI.</p><a class="button" href="https://github.com/SwinBle/Webapi">View attractions code</a></li>
+      <li><h3>Inventory</h3><p>A small program that models stock, sales and purchases. One of my first in Rust, from 2023.</p><a class="button" href="https://github.com/SwinBle/Rust-Finalproject">View inventory code</a></li>
+    </ul>
+  </section>
+
+  <section id="play" class="panel" aria-labelledby="play-title">
+    <h2 id="play-title" tabindex="-1">Play star catch</h2>
+    <p id="play-help">Move the crab to catch falling stars. <span class="mouse">Use the left and right arrow keys, or drag on the island.</span><span class="touch">Drag on the island.</span></p>
+    <div class="demo" id="game" hidden>
+      <dl class="score">
+        <div><dt>Time</dt><dd id="score-time">30</dd></div>
+        <div><dt>Caught</dt><dd id="score-caught">0</dd></div>
+        <div><dt>Best</dt><dd id="score-best">0</dd></div>
+      </dl>
+      <div class="meter"><span id="meter"></span></div>
+      <p class="status" role="status"></p>
+      <button type="button" class="button" id="play-start">Start a round</button>
+    </div>
+  </section>
+</main>
+
+<nav aria-label="Places on the island">
+  <a href="#me" data-icon="me">Me</a>
+  <a href="#work" data-icon="ship">Work</a>
+  <a href="#killerport" data-icon="crab">KillerPort</a>
+  <a href="#kidneyloop" data-icon="loop">KidneyLoop</a>
+  <a href="#shelf" data-icon="crate">More</a>
+  <a href="#play" data-icon="star">Play</a>
+</nav>
+</body>
+</html>
