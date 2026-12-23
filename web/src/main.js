@@ -71,7 +71,7 @@ function setUpPorts() {
   function fill() {
     list.replaceChildren(...PORTS.map(({ port, process, risk }) => {
       const row = document.createElement('li');
-      row.innerHTML = `<b>${port}</b><span>${process}</span><span class="risk" data-risk="${risk}">${risk}</span><button type="button" aria-label="Stop ${process} on port ${port}">Stop</button>`;
+      row.innerHTML = `<b>${port}</b><span>${process}</span><span class="risk" data-risk="${risk}">${risk}</span><button type="button" class="button dark" aria-label="Stop ${process} on port ${port}">Stop</button>`;
       $('button', row).addEventListener('click', () => {
         const next = $('button', row.nextElementSibling ?? row.previousElementSibling ?? document.createElement('i'));
         row.remove();
@@ -106,7 +106,7 @@ function setUpSwap() {
   $('.steps', demo).innerHTML = SWAPS.map(({ from, patient }) => `<li>${from}’s donor gives to ${patient}.</li>`).join('');
   next.addEventListener('click', () => {
     done = (done + 1) % labels.length;
-    status.textContent = done === 0 ? '' : done === SWAPS.length ? 'The loop is closed. All three patients have a kidney.' : `${SWAPS[done - 1].patient} has a kidney.`;
+    status.textContent = done === 0 ? '' : done === SWAPS.length ? 'The loop is closed. Everyone has a kidney.' : `${SWAPS[done - 1].patient} has a kidney.`;
     show();
     play('give');
   });
@@ -146,7 +146,7 @@ function setUpPicker(section, label, icons, onOpen) {
   const slots = document.createElement('fieldset');
   slots.className = 'slots';
   slots.innerHTML = `<legend class="sr">${label}</legend>` + items.map((item, i) =>
-    `<label class="slot"><input type="radio" name="${section.id}-item" value="${i}"${i ? '' : ' checked'}>${icon(icons[i])}<span class="sr">${$('h3', item).textContent}</span></label>`).join('');
+    `<label class="slot" title="${$('h3', item).textContent}"><input type="radio" name="${section.id}-item" value="${i}"${i ? '' : ' checked'}>${icon(icons[i])}<span class="sr">${$('h3', item).textContent}</span></label>`).join('');
   const open = (index) => items.forEach((item, i) => { item.hidden = i !== index; });
   slots.addEventListener('change', (event) => {
     open(Number(event.target.value));

@@ -6,15 +6,15 @@ const TAU = Math.PI * 2;
 const FOV = 26;
 
 // Where the camera goes for each place: target, yaw, height above target, distance.
-// moon moves the moon and the sun aside when they would sit behind something.
-const MOON = [4, 28];
+// moon moves the moon and the sun aside when they would sit behind something. narrowMoon does it on phones and tablets.
+const MOON = [4, 25];
 const VIEWS = {
   me: { target: [0.4, 5.6, 0], yaw: 0.2, rise: 16, distance: 64 },
   work: { target: [19, 3.4, 3], yaw: 0.12, rise: 9, distance: 52 },
-  killerport: { target: [2.5, 3, 4], yaw: 0.1, rise: 9, distance: 36 },
+  killerport: { target: [2.5, 3, 4], yaw: 0.1, rise: 9, distance: 36, moon: [35, 19] },
   kidneyloop: { target: [8.6, 15.2, -2], yaw: 0.05, rise: 2, distance: 33, moon: [33, 21] },
-  shelf: { target: [-7.2, 3.2, 1], yaw: -0.3, rise: 11, distance: 31, moon: [-41, 22] },
-  play: { target: [0, 7.5, 3], yaw: 0, rise: 7, distance: 60, moon: [40, 28] },
+  shelf: { target: [-7.2, 3.2, 1], yaw: -0.3, rise: 11, distance: 31, moon: [-31, -4], narrowMoon: [36, -14] },
+  play: { target: [0, 7.5, 3], yaw: 0, rise: 7, distance: 60, moon: [33, 25], narrowMoon: [-3, 25] },
 };
 
 const LIGHT = {
@@ -153,6 +153,7 @@ export function createWorld(canvas, { swaps, onPick }) {
   let spin = 0;
   let offset = 0;
   let fit = 1;
+  let narrow = false;
   let dirty = true;
   let still = false;
   let drag = null;
@@ -172,6 +173,7 @@ export function createWorld(canvas, { swaps, onPick }) {
     camera.aspect = width / height;
     const panel = parseFloat(getComputedStyle(canvas).getPropertyValue('--panel-space')) || 0;
     offset = panel / 2;
+    narrow = panel === 0;
     fit = Math.max(1, 1.18 / ((width - panel) / height));
     const top = parseFloat(getComputedStyle(canvas).getPropertyValue('--top-space')) || 0;
     // The camera backs away in narrow windows, so the sky moves back and grows with it.
@@ -184,7 +186,7 @@ export function createWorld(canvas, { swaps, onPick }) {
 
   function approach(seconds) {
     const [x, y, z] = view.target;
-    const [moonX, moonY] = view.moon ?? MOON;
+    const [moonX, moonY] = (narrow && view.narrowMoon) || view.moon || MOON;
     const goal = { x, y, z, moonX, moonY, yaw: view.yaw + spin, rise: view.rise, distance: view.distance * fit };
     for (const name of Object.keys(goal)) {
       if (still) eye[name] = goal[name];
@@ -333,6 +335,8 @@ export function createWorld(canvas, { swaps, onPick }) {
     const rate = watch.frames / watch.seconds;
     watch.frames = 0;
     watch.seconds = 0;
+    // Once the display is fast again, a later slowdown deserves a new try.
+    if (rate > 50) watch.settled = false;
     if (watch.settled) return;
     if (watch.before && rate < watch.before * 1.1) {
       quality /= 0.8;
